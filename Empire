@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salamander Tycoon Ultimate Final</title>
+    <style>
+        /* General Styling and Layout */
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0; /* Default world color (Earth) */
+            color: #333;
+            overflow: hidden;
+            transition: background-color 0.5s ease;
+        }
+        /* World Background Styles */
+        body.swamp-world { background-color: #4CAF50; }
+        body.galactic-world { background-color: #4b0082; color: white; }
+        body.galactic-world .game-container { background: rgba(255, 255, 255, 0.1); color: white; }
+
+        .game-container {
+            text-align: center; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); width: 350px; position: relative;
+        }
+        button { padding: 10px 15px; font-size: 0.9em; cursor: pointer; border: none; border-radius: 5px; margin: 5px; transition: background-color 0.3s; }
+        .main-btn { background-color: #4CAF50; color: white; font-size: 1em; width: auto; }
+        .main-btn:hover { background-color: #45a049; }
+        .nav-btn { background-color: #f4f4f4; color: #333; border: 1px solid #ddd; }
+        .upgrade-btn { background-color: #008CBA; color: white; width: 100%; }
+        .upgrade-btn:hover { background-color: #007ba7; }
+        .upgrade-btn:disabled { background-color: #cccccc; cursor: not-allowed; }
+
+        /* Displays and Titles */
+        .display { font-size: 1.3em; margin: 5px 0; }
+        #activeTitleDisplay { font-size: 1.5em; margin-bottom: 10px; color: gold; }
+
+        /* Modals (Popups) */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.4); justify-content: center; align-items: center; }
+        .modal-content { background-color: #fefefe; padding: 20px; border-radius: 10px; width: 80%; max-width: 400px; color: #333; }
+        .close-btn { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .upgrade-item { padding: 10px 0; border-bottom: 1px solid #eee; }
+        #titlesList li, #encyclopediaList li { margin-bottom: 5px; cursor: pointer; padding: 5px; }
+        #titlesList li.active-title { background-color: #e0e0e0; font-weight: bold; }
+        .unlocked { color: black; }
+        .locked { color: #aaa; font-style: italic; }
+
+        /* Emoji/Effect Animation Container */
+        .effect-container {
+             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; overflow: hidden;
+        }
+        .effect-item {
+            position: absolute; opacity: 0;
+        }
+        .rain-effect { animation: rain 4s linear forwards; }
+        .star-effect { animation: starfall 5s linear forwards; font-size: 30px; }
+        .click-effect { animation: fall 2s ease-out forwards; }
+        .event-effect { animation: fall 3s ease-out forwards; font-size: 40px; z-index: 60; }
+
+
+        @keyframes fall {
+            0% { top: 50%; opacity: 1; transform: translateX(0) translateY(0) rotate(0deg); }
+            100% { top: 100%; opacity: 0; transform: translateX(calc(var(--randX) * 1px)) translateY(300px) rotate(var(--randDeg) * 1deg); }
+        }
+        @keyframes rain {
+            0% { top: -10%; opacity: 1; transform: translateY(0) rotate(0deg); }
+            100% { top: 110%; opacity: 0; transform: translateY(120vh) rotate(720deg); }
+        }
+        @keyframes starfall {
+             0% { top: -10%; opacity: 1; transform: translateY(0) rotate(0deg); }
+            100% { top: 110%; opacity: 0.5; transform: translateY(120vh) rotate(1080deg); }
+        }
+
+    </style>
+</head>
+<body>
+    <!-- Container for all passive and click effects -->
+    <div class="effect-container" id="effectContainer"></div>
+
+    <div class="game-container">
+        <!-- The active title will be inserted here by JavaScript -->
+        <div id="activeTitleDisplay"></div> 
+        <h1>Salamander Empire</h1>
+        
+        <p class="display" id="salamanderDisplay">Salamanders: 0</p>
+        <p class="display" id="tokedillionDisplay">Tokedillions: 0</p>
+        <p id="ratePerSecond">Earning 0 Tps | 0 Sps</p>
+
+        <button id="clickerButton" class="main-btn">Find a Salamander</button>
+
+        <hr>
+        <button id="shopButton" class="nav-btn">Open Shop/Worlds</button>
+        <button id="titlesButton" class="nav-btn">View Titles</button>
+        <button id="encyclopediaButton" class="nav-btn">Encyclopedia</button>
+    </div>
+
+    <!-- Shop Modal (Upgrades and Worlds Combined) -->
+    <div id="shopModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeShop()">&times;</span>
+            <h2>Shop & Worlds</h2>
+            <h3>Worlds</h3>
+            <div class="upgrade-item" id="swampWorldItem">
+                <button id="buySwampButton" class="upgrade-btn">Cost: 250000 (Unlock Swamp World)</button>
+            </div>
+             <div class="upgrade-item" id="galacticWorldItem">
+                <button id="buyGalacticButton" class="upgrade-btn">Cost: 500000 (Unlock Galactic Jump World)</button>
+            </div>
+            <h3>Upgrades</h3>
+            <div class="upgrade-item">
+                <button id="upgradeClickButton" class="upgrade-btn">Cost: 100 Tokedillions (Click x2)</button>
+            </div>
+            <div class="upgrade-item">
+                <button id="upgradeAutoClickerButton" class="upgrade-btn">Cost: 100000 Tokedillions (Auto Clicker)</button>
+            </div>
+            <div class="upgrade-item">
+                <button id="upgradeKingButton" class="upgrade-btn">Cost: 1000 Tokedillions | Owned: 0 (Salamander KING)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Titles Modal (Equippable) -->
+    <div id="titlesModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeTitles()">&times;</span>
+            <h2>Equip Titles (Click to select)</h2>
+            <ul id="titlesList" style="text-align: left;">
+                <li id="noobieTitleList" onclick="equipTitle('Noobie')" class="active-title">🐣 Noobie 🐣</li>
+                <li id="tycoonTitleList" onclick="equipTitle('TycoonMASTER')" style="display: none;">🏆 TycoonMASTER 🏆</li>
+                <li id="fakeSalamanderTitleList" onclick="equipTitle('FakeSalamander')" style="display: none;">🚫 FakeSalamander 🚫</li>
+                <li id="explorerTitleList" onclick="equipTitle('Explorer')" style="display: none;">🧭 Explorer 🧭</li>
+                 <li id="prettyRareTitleList" onclick="equipTitle('PrettyRare')" style="display: none;">✨ Pretty Rare ✨</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Encyclopedia Modal -->
+    <div id="encyclopediaModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeEncyclopedia()">&times;</span>
+            <h2>Salamander Encyclopedia</h2>
+            <ul id="encyclopediaList" style="list-style-type: none; padding: 0; text-align: left;">
+                <li id="salamanderNormalEntry" class="unlocked">✅ Normal Salamander: Infinite</li>
+                <li id="salamanderRiverEntry" class="locked">🌊 River Salamander (20% chance): Found 0 times</li>
+                <li id="salamanderSwampEntry" class="locked">🌿 Swamp Salamander (10% chance): Found 0 times</li>
+                <li id="salamanderDragonEntry" class="locked">🐉 Dragonic Salamander (1% chance): Found 0 times</li>
+                 <li id="salamanderBaitedEntry" class="locked">🎣 BaitedHuman Salamander (0.1% chance): Found 0 times</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Game Variables
+        let salamanders = 0;
+        let tokeMillions = 0;
+        let clickMultiplier = 1;
+        let kingCount = 0;
+        let autoClickerCount = 0;
+        let upgradeOnePurchased = false;
+        let autoClickerPurchased = false;
+        let lastSalamanderGainTime = Date.now();
+        let activeTitle = 'Noobie'; // The currently equipped title
+        let totalClicks = 0;
+
+        // Title Unlock Status
+        let hasNoobieTitle = true;
+        let hasTycoonTitle = false;
+        let hasFakeSalamanderTitle = false;
+        let hasExplorerTitle = false; 
+        let hasPrettyRareTitle = false; // New event title
+
+        // Encyclopedia Trackers (Counts)
+        let countRiver = 0;
+        let countSwamp = 0;
+        let countDragon = 0;
+        let countBaited = 0; 
+        
+        // World Status
+        let activeWorld = 'Earth'; // Earth, Swamp, Galactic
+        let hasSwampWorld = false;
+        let hasGalacticWorld = false;
+
+        // Constants
+        const COST_UPGRADE_CLICK = 100;
+        const COST_AUTO_CLICKER = 100000;
+        const COST_UPGRADE_KING = 1000;
+        const COST_SWAMP_WORLD = 250000;
+        const COST_GALACTIC_WORLD = 500000;
+        const KING_RATE = 5;
+        const TYCOON_UNLOCK_AMOUNT = 1000000;
+
+
+        // References to HTML Elements
+        const activeTitleDisplay = document.getElementById('activeTitleDisplay');
+        const effectContainer = document.getElementById('effectContainer');
+        const buySwampButton = document.getElementById('buySwampButton');
+        const buyGalacticButton = document.getElementById('buyGalacticButton');
+        const explorerTitleList = document.getElementById('explorerTitleList');
+        const prettyRareTitleList = document.getElementById('prettyRareTitleList');
+        const salamanderBaitedEntry = document.getElementById('salamanderBaitedEntry');
+        // ... (other element references omitted for brevity)
+
+        // --- Functions ---
+
+        function updateDisplay() {
+            // Update currency and rate displays
+            // ... (Display updates remain the same) ...
+            salamanderDisplay.textContent = 'Salamanders: ' + Math.floor(salamanders);
+            tokedillionDisplay.textContent = 'Tokedillions: ' + Math.floor(tokeMillions);
+            const totalTps = (salamanders + (kingCount * KING_RATE));
+            const totalSps = autoClickerCount;
+            ratePerSecondDisplay.textContent = `Earning ${totalTps} Tps | ${totalSps} Sps`;
+
+            activeTitleDisplay.textContent = getTitleText(activeTitle);
+            
+            // Manage button states
+            buySwampButton.disabled = (tokeMillions < COST_SWAMP_WORLD || activeWorld === 'Swamp');
+            if (activeWorld === 'Swamp') { buySwampButton.textContent = "Swamp Active"; }
+            buyGalacticButton.disabled = (tokeMillions < COST_GALACTIC_WORLD || activeWorld === 'Galactic');
+            if (activeWorld === 'Galactic') { buyGalacticButton.textContent = "Galactic Active"; }
+
+
+            // Update Encyclopedia counts and styles
+            salamanderRiverEntry.textContent = `🌊 River Salamander (20% chance): Found ${countRiver} times`;
+            salamanderSwampEntry.textContent = `🌿 Swamp Salamander (10% chance): Found ${countSwamp} times`;
+            salamanderDragonEntry.textContent = `🐉 Dragonic Salamander (1% chance): Found ${countDragon} times`;
+            salamanderBaitedEntry.textContent = `🎣 BaitedHuman Salamander (0.1% chance): Found ${countBaited} times`;
+
+            if (countRiver > 0) salamanderRiverEntry.classList.replace('locked', 'unlocked');
+            if (countSwamp > 0) salamanderSwampEntry.classList.replace('locked', 'unlocked');
+            if (countDragon > 0) salamanderDragonEntry.classList.replace('locked', 'unlocked');
+            if (countBaited > 0) salamanderBaitedEntry.classList.replace('locked', 'unlocked');
+        }
+        
+        function getTitleText(titleName) {
+            switch(titleName) {
+                case 'Noobie': return '🐣 Noobie 🐣';
+                case 'TycoonMASTER': return '🏆 TycoonMASTER 🏆';
+                case 'FakeSalamander': return '🚫 FakeSalamander 🚫';
+                case 'Explorer': return '🧭 Explorer 🧭';
+                case 'PrettyRare': return '✨ Pretty Rare ✨';
+                default: return '';
+            }
+        }
+
+        function equipTitle(titleName) {
+            // Check if user owns the title
+            if ((titleName === 'TycoonMASTER' && !hasTycoonTitle) || 
+                (titleName === 'FakeSalamander' && !hasFakeSalamanderTitle) ||
+                (titleName === 'Explorer' && !hasExplorerTitle) ||
+                (titleName === 'PrettyRare' && !hasPrettyRareTitle)) {
+                return;
+            }
+
+            activeTitle = titleName;
+            updateDisplay();
+            document.querySelectorAll('#titlesList li').forEach(li => {
+                li.classList.remove('active-title');
+            });
+            document.getElementById(titleName.toLowerCase() + 'TitleList').classList.add('active-title');
+        }
+
+        function clickSalamander(event) {
+            salamanders += clickMultiplier;
+            lastSalamanderGainTime = Date.now();
+            if (!hasNoobieTitle) {
+                hasNoobieTitle = true;
+                noobieTitleList.style.display = 'list-item';
+            }
+            totalClicks++;
+            checkForRareSalamander();
+            checkForRareEvent(); // Check for event every click
+            updateDisplay();
+            spawnEffect(event, '🐸', 'click-effect'); 
+        }
+        
+        function checkForRareEvent() {
+            // 1% chance every 25 clicks (0.01 / 25 = 0.0004 or 0.04% chance per click)
+            if (totalClicks % 25 === 0 && Math.random() < 0.01) {
+                triggerPrettyRareEvent();
+            }
+        }
+
+        function triggerPrettyRareEvent() {
+            if (!hasPrettyRareTitle) {
+                hasPrettyRareTitle = true;
+                prettyRareTitleList.style.display = 'list-item';
+                // Optional: set the title automatically when unlocked
+                // equipTitle('PrettyRare'); 
+                alert("A pretty rare event occurred! You unlocked the Pretty Rare title!");
+            }
+            // Make it rain big frogs and confetti for 5 seconds
+            for (let i = 0; i < 50; i++) {
+                setTimeout(() => {
+                    spawnEffect(null, '🐸', 'event-effect', true);
+                    spawnEffect(null, '🎉', 'event-effect', true);
+                }, i * 100);
+            }
+        }
+
+        function checkForRareSalamander() {
+            const chance = Math.random() * 100;
+            if (chance < 0.1) { countBaited += 1; if (countBaited === 1) alert("You found your first BaitedHuman Salamander! 🎣"); }
+            else if (chance < 1) { countDragon += 1; if (countDragon === 1) alert("You found your first Dragonic Salamander! 🐉"); } 
+            else if (chance < 10) { countSwamp += 1; if (countSwamp === 1) alert("You found your first Swamp Salamander! 🌿"); } 
+            else if (chance < 20) { countRiver += 1; if (countRiver === 1) alert("You found your first River Salamander! 🌊"); }
+        }
+
+        // Consolidated effect spawning function
+        function spawnEffect(event, emoji, className, isRain = false) {
+            const effect = document.createElement('span');
+            effect.textContent = emoji;
+            effect.classList.add('effect-item', className);
+
+            if (className === 'click-effect') {
+                effect.style.left = `${event.clientX}px`;
+                effect.style.top = `${event.clientY}px`;
+                effect.style.setProperty('--randX', (Math.random() - 0.5) * 200);
+                effect.style.setProperty('--randDeg', (Math.random() - 0.5) * 720);
+                effectContainer.appendChild(effect);
+                setTimeout(() => { effect.remove(); }, 2000);
+            } else { // Rain, Starfall, Event
+                 effect.style.left = `${Math.random() * 100}vw`;
+                 effect.style.top = `-10%`;
+                 effectContainer.appendChild(effect);
+                 setTimeout(() => { effect.remove(); }, 4000);
+            }
+        }
+        
+        // --- Upgrade Functions & World Activation ---
+        function activateWorld(worldName) {
+            activeWorld = worldName;
+            document.body.classList.remove('swamp-world', 'galactic-world');
+            if (worldName === 'Swamp') {
+                document.body.classList.add('swamp-world');
+            } else if (worldName === 'Galactic') {
+                document.body.classList.add('galactic-world');
+            }
+            updateDisplay();
+        }
+
+        function buySwampWorld() {
+            if (tokeMillions >= COST_SWAMP_WORLD && !hasSwampWorld) {
+                tokeMillions -= COST_SWAMP_WORLD;
+                hasSwampWorld = true;
+                hasExplorerTitle = true; 
+                explorerTitleList.style.display = 'list-item';
+                activateWorld('Swamp');
+            }
+        }
+        function buyGalacticWorld() {
+            if (tokeMillions >= COST_GALACTIC_WORLD && !hasGalacticWorld) {
+                tokeMillions -= COST_GALACTIC_WORLD;
+                hasGalacticWorld = true;
+                activateWorld('Galactic');
+            }
+        }
+        // ... (buyClickUpgrade, buyAutoClicker, buyKingUpgrade functions remain the same) ...
+        function buyClickUpgrade() { /* ... code ... */ }
+        function buyAutoClicker() { /* ... code ... */ }
+        function buyKingUpgrade() { /* ... code ... */ }
+
+
+        // --- Game Loops and Title Checks ---
+        function gameLoop() {
+            const income = salamanders + (kingCount * KING_RATE);
+            tokeMillions += income;
+            if (tokeMillions >= TYCOON_UNLOCK_AMOUNT && !hasTycoonTitle) {
+                hasTycoonTitle = true; tycoonTitleList.style.display = 'list-item';
+            }
+            updateDisplay();
+        }
+        function autoClickerLoop() {
+            if (autoClickerCount > 0) {
+                salamanders += autoClickerCount; lastSalamanderGainTime = Date.now();
+            }
+        }
+        function checkFakeSalamanderTitle() {
+            const oneMinute = 60 * 1000;
+            if (Date.now() - lastSalamanderGainTime >= oneMinute && !hasFakeSalamanderTitle) {
+                hasFakeSalamanderTitle = true; fakeSalamanderTitleList.style.display = 'list-item'; updateDisplay();
+            } else if (Date.now() - lastSalamanderGainTime < oneMinute && hasFakeSalamanderTitle) {
+                hasFakeSalamanderTitle = false; updateDisplay();
+            }
+        }
+
+        // Passive rain loop for worlds
+        function passiveWorldEffectsLoop() {
+            if (activeWorld === 'Swamp') {
+                 if (Math.random() < 0.5) spawnEffect(null, '🐸', 'rain-effect', true);
+            } else if (activeWorld === 'Galactic') {
+                if (Math.random() < 0.3) spawnEffect(null, '⭐', 'star-effect', true);
+            }
+        }
+
+
+        // --- Modal Functions and Event Listeners ---
+        function openShop() { shopModal.style.display = 'flex'; }
+        function closeShop() { shopModal.style.display = 'none'; }
+        function openTitles() { titlesModal.style.display = 'flex'; }
+        function closeTitles() { titlesModal.style.display = 'none'; }
+        function openEncyclopedia() { encyclopediaModal.style.display = 'flex'; }
+        function closeEncyclopedia() { encyclopediaModal.style.display = 'none'; }
+        window.onclick = function(event) {
+            if (event.target == shopModal) { closeShop(); }
+            if (event.target == titlesModal) { closeTitles(); }
+            if (event.target == encyclopediaModal) { closeEncyclopedia(); }
+        }
+
+        clickerButton.addEventListener('click', clickSalamander);
+        shopButton.addEventListener('click', openShop);
+        titlesButton.addEventListener('click', openTitles);
+        encyclopediaButton.addEventListener('click', openEncyclopedia);
+        
+        document.getElementById('upgradeClickButton').addEventListener('click', buyClickUpgrade);
+        document.getElementById('upgradeAutoClickerButton').addEventListener('click', buyAutoClicker);
+        document.getElementById('upgradeKingButton').addEventListener('click', buyKingUpgrade);
+        document.getElementById('buySwampButton').addEventListener('click', buySwampWorld);
+        document.getElementById('buyGalacticButton').addEventListener('click', buyGalacticWorld);
+
+
+        // Start loops
+        setInterval(gameLoop, 1000);
+        setInterval(autoClickerLoop, 1000);
+        setInterval(checkFakeSalamanderTitle, 1000);
+        setInterval(passiveWorldEffectsLoop, 100);
+        
+        // Initial display update and equip initial title visually
+        equipTitle(activeTitle);
+        updateDisplay();
+    </script>
+
+</body>
+</html>
